@@ -461,6 +461,38 @@ CREATE TABLE test_run_comparison (
     UNIQUE KEY uq_comparison_hash (comparison_hash)
 );
 
+#===============================================================================
+# TABLE: comparison_triage
+#
+# PURPOSE:
+#     Persists engineer triage records (free-form comments + user workflow
+#     action) submitted from the dashboard results matrix
+#     (DashboardResultsTable cell popup). Every entry is saved under the
+#     name of the submitting engineer. The dashboard always renders the
+#     most recent entry per comparison (MAX(id)).
+#
+# WORKFLOW ACTIONS:
+#     Investigating | Reproduced | Documented | Fix In Progress | Fixed |
+#     Blocked | Decided to Leave As Is
+#===============================================================================
+CREATE TABLE comparison_triage (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+
+    comparison_id            BIGINT NOT NULL,
+
+    engineer                 VARCHAR(255) NOT NULL,
+    comment                  TEXT,
+    workflow_status          VARCHAR(64) NOT NULL,
+
+    updated_at               DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_triage_comparison
+        FOREIGN KEY (comparison_id)
+        REFERENCES test_run_comparison(id),
+
+    INDEX idx_triage_comparison (comparison_id)
+);
+
 ####
 # TAF Backend Stored Procedures
 ####
@@ -1312,6 +1344,42 @@ END$$
 DELIMITER ;
 
 #===============================================================================
+# PROCEDURE: SetTestCaseTag
+#
+# PURPOSE:
+#     Set or replace the test_case_tag for an existing test run.
+#
+# PARAMETERS:
+#     IN p_tag VARCHAR(255)
+#     IN p_run_id BIGINT
+#
+# BEHAVIOR:
+#     - Update the test_run row identified by p_run_id.
+#     - Set test_case_tag to p_tag.
+#
+# NOTES:
+#     - If p_run_id does not match an existing test_run row, no row is updated.
+#     - An existing test_case_tag is replaced.
+#===============================================================================
+DROP PROCEDURE IF EXISTS SetTestCaseTag;
+
+DELIMITER $$
+
+CREATE PROCEDURE SetTestCaseTag (
+    IN p_tag VARCHAR(255),
+    IN p_run_id BIGINT
+)
+proc_end: BEGIN
+
+    UPDATE test_run
+       SET test_case_tag = p_tag
+     WHERE id = p_run_id;
+
+END$$
+
+DELIMITER ;
+
+#===============================================================================
 # PROCEDURE: get_candidate_baselines
 #
 # PURPOSE:
@@ -1377,7 +1445,7 @@ DELIMITER ;
 # PURPOSE:
 #     Compare a baseline run and a candidate run on a per-thread basis.
 #     Computes average metric values, raw deltas, percentage deltas, identifies
-#     the thread with the largest absolute raw delta, classifies the result
+#     the thread with the largest absolute percentage delta (Delta %), classifies the result
 #     using dynamic warning/fail/gain thresholds, and stores a summary row
 #     in test_run_comparison.
 #
@@ -1473,7 +1541,7 @@ proc_end: BEGIN
         v_base_at_max,
         v_cand_at_max
     FROM tmp_compare
-    ORDER BY ABS(raw_diff) DESC
+    ORDER BY ABS(change_pct) DESC
     LIMIT 1;
 
     -- Classification using dynamic thresholds
