@@ -3,7 +3,7 @@
  * # web::src::components::dashboard::DashboardFilterBar.tsx
  * #
  * # Created: October 2026
- * # Last Modified: October 2026
+ * # Last Modified: December 2026
  * #
  * # This file is part of the Test Automation Framework (TAF).
  * # Copyright (c) 2025-2026 MariaDB Foundation, Jonathan "jeb" Miller and Gerardo Fontes
@@ -17,24 +17,45 @@
  * #
  * # PURPOSE:
  * # Deep multi-dimensional AND filter bar for the dashboard (Milestone 5.2).
- * # Supports composable filtering across Suite, Host, DB Version, Workload Hash,
- * # Tag, and Severity status.
+ * # Composable filtering across Suite, Host, DB Version, Workload Hash,
+ * # Tag, and Severity status. Every dimension is a dropdown populated from
+ * # the available test-run facets (RunFacets), so only values that exist in
+ * # the stored test data can be selected.
  * #############################################################################
  */
 
 'use client';
 
 import React from 'react';
-import type { DashboardFilters } from '@/lib/domain/types';
+import type { DashboardFilters, RunFacets } from '@/lib/domain/types';
 
 interface DashboardFilterBarProps {
   filters: DashboardFilters;
+  facets: RunFacets;
   onChangeFilters: (newFilters: Partial<DashboardFilters>) => void;
   onClearFilters: () => void;
 }
 
+interface FilterOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Keeps a currently-selected value selectable even when it is absent from
+ * the facets (e.g. a value shared by URL that no longer exists in the data).
+ */
+function withCurrentOption(options: FilterOption[], current?: string): FilterOption[] {
+  if (!current || options.some((o) => o.value === current)) return options;
+  return [{ value: current, label: current }, ...options];
+}
+
+const SELECT_CLASS =
+  'w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none';
+
 export function DashboardFilterBar({
   filters,
+  facets,
   onChangeFilters,
   onClearFilters,
 }: DashboardFilterBarProps) {
@@ -45,6 +66,42 @@ export function DashboardFilterBar({
     filters.workloadHash ||
     filters.tag ||
     filters.severity
+  );
+
+  // ---- Dropdown options derived from the available test-run facets ----
+  const suiteOptions = withCurrentOption(
+    facets.suites.map((s) => ({ value: s.name, label: `${s.name} (${s.count})` })),
+    filters.suite
+  );
+
+  const hostOptions = withCurrentOption(
+    Array.from(new Set(facets.systems.map((s) => s.hostName)))
+      .sort((a, b) => a.localeCompare(b))
+      .map((h) => ({ value: h, label: h })),
+    filters.host
+  );
+
+  const dbVersionOptions = withCurrentOption(
+    facets.dbVersions.map((v) => ({ value: v, label: v })),
+    filters.dbVersion
+  );
+
+  // A workload hash can be shared by several suites; keep one entry per hash.
+  const workloadOptions: FilterOption[] = [];
+  const seenWorkloads = new Set<string>();
+  for (const w of facets.workloadHashes) {
+    if (seenWorkloads.has(w.workloadHash)) continue;
+    seenWorkloads.add(w.workloadHash);
+    workloadOptions.push({
+      value: w.workloadHash,
+      label: `${w.workloadHash.slice(0, 12)}${w.workloadHash.length > 12 ? '…' : ''} (${w.suiteName})`,
+    });
+  }
+  const resolvedWorkloadOptions = withCurrentOption(workloadOptions, filters.workloadHash);
+
+  const tagOptions = withCurrentOption(
+    facets.tags.map((t) => ({ value: t, label: t })),
+    filters.tag
   );
 
   return (
@@ -77,7 +134,7 @@ export function DashboardFilterBar({
             aria-label="Filter by Status / Severity"
             value={filters.severity || ''}
             onChange={(e) => onChangeFilters({ severity: e.target.value || undefined })}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
+            className={SELECT_CLASS}
           >
             <option value="">All Statuses</option>
             <option value="regressed">REGRESSED</option>
@@ -92,71 +149,86 @@ export function DashboardFilterBar({
         {/* Suite Filter */}
         <div>
           <label htmlFor="filter-suite" className="block text-[10px] font-medium text-slate-400 mb-1">Test Suite</label>
-          <input
+          <select
             id="filter-suite"
             aria-label="Filter by Test Suite"
-            type="text"
-            placeholder="e.g. hammerdb-tpcc"
             value={filters.suite || ''}
             onChange={(e) => onChangeFilters({ suite: e.target.value || undefined })}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-blue-500 focus:outline-none font-mono"
-          />
+            className={SELECT_CLASS}
+          >
+            <option value="">All Suites</option>
+            {suiteOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
         </div>
 
         {/* Host Filter */}
         <div>
           <label htmlFor="filter-host" className="block text-[10px] font-medium text-slate-400 mb-1">Host Machine</label>
-          <input
+          <select
             id="filter-host"
             aria-label="Filter by Host Machine"
-            type="text"
-            placeholder="e.g. benchmark-node-01"
             value={filters.host || ''}
             onChange={(e) => onChangeFilters({ host: e.target.value || undefined })}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-blue-500 focus:outline-none font-mono"
-          />
+            className={SELECT_CLASS}
+          >
+            <option value="">All Hosts</option>
+            {hostOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
         </div>
 
         {/* DB Version Filter */}
         <div>
           <label htmlFor="filter-dbversion" className="block text-[10px] font-medium text-slate-400 mb-1">Database Version</label>
-          <input
+          <select
             id="filter-dbversion"
             aria-label="Filter by Database Version"
-            type="text"
-            placeholder="e.g. 11.8.0"
             value={filters.dbVersion || ''}
             onChange={(e) => onChangeFilters({ dbVersion: e.target.value || undefined })}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-blue-500 focus:outline-none font-mono"
-          />
+            className={SELECT_CLASS}
+          >
+            <option value="">All Versions</option>
+            {dbVersionOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
         </div>
 
         {/* Workload Hash Filter */}
         <div>
           <label htmlFor="filter-hash" className="block text-[10px] font-medium text-slate-400 mb-1">Workload Hash</label>
-          <input
+          <select
             id="filter-hash"
             aria-label="Filter by Workload Hash"
-            type="text"
-            placeholder="Exact hash"
             value={filters.workloadHash || ''}
             onChange={(e) => onChangeFilters({ workloadHash: e.target.value || undefined })}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-blue-500 focus:outline-none font-mono"
-          />
+            className={`${SELECT_CLASS} font-mono`}
+          >
+            <option value="">All Workloads</option>
+            {resolvedWorkloadOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
         </div>
 
         {/* Tag Filter */}
         <div>
           <label htmlFor="filter-tag" className="block text-[10px] font-medium text-slate-400 mb-1">Case Tag / Jira</label>
-          <input
+          <select
             id="filter-tag"
             aria-label="Filter by Case Tag or Jira"
-            type="text"
-            placeholder="e.g. MDEV-39497"
             value={filters.tag || ''}
             onChange={(e) => onChangeFilters({ tag: e.target.value || undefined })}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-blue-500 focus:outline-none font-mono"
-          />
+            className={`${SELECT_CLASS} font-mono`}
+          >
+            <option value="">All Tags</option>
+            {tagOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
         </div>
       </div>
     </div>

@@ -64,7 +64,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     limit: 50,
   };
 
-  // Milestone 5.4: Server-Side Pre-fetch (single round-trip, zero client flash)
+  // Milestone 5.4: Server-Side Pre-fetch (single round-trip, zero client flash).
+  // getDashboardData also returns the filter-bar facets scoped to this Time
+  // Window, so dropdown options always match the runs in range.
   let initialData;
   try {
     initialData = await getDashboardData(filters);

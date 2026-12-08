@@ -32,6 +32,7 @@
  */
 
 import { query, getPool } from '../pool';
+import { listFacets } from './facets';
 import type {
   ComparisonStatus,
   DashboardFilters,
@@ -43,6 +44,7 @@ import type {
   DashboardSuiteHealth,
   DashboardSystemInventoryItem,
   DashboardBaselineCoverage,
+  RunFacets,
   TriageEntry,
   WorkflowStatus,
 } from '../../domain/types';
@@ -337,7 +339,19 @@ export async function getDashboardData(filters: DashboardFilters = {}): Promise<
     ORDER BY r.test_timestamp ASC, c.id ASC;
   `;
 
-  // Execute all 8 queries concurrently through the connection pool
+  // Execute all queries concurrently through the connection pool.
+  // Facets are scoped to the Time Window only (not the other filters) so every
+  // dropdown keeps offering all values available within the window.
+  const emptyFacets: RunFacets = {
+    suites: [],
+    dbMakers: [],
+    dbVersions: [],
+    systems: [],
+    workloadHashes: [],
+    tags: [],
+    testTypes: [],
+    totalRuns: 0,
+  };
   const [
     rollupRows,
     hostRows,
@@ -347,6 +361,7 @@ export async function getDashboardData(filters: DashboardFilters = {}): Promise<
     inventoryRows,
     coverageRows,
     matrixRows,
+    facets,
   ] = await Promise.all([
     query<any[]>(rollupSql, params),
     query<any[]>(hostCountSql, hostCountParams),
@@ -356,6 +371,10 @@ export async function getDashboardData(filters: DashboardFilters = {}): Promise<
     query<any[]>(inventorySql, params),
     query<any[]>(coverageSql, params),
     query<any[]>(matrixSql, feedBaseParams),
+    listFacets({ days }).catch((err: any) => {
+      console.warn('Dashboard filter facets unavailable:', err?.message);
+      return emptyFacets;
+    }),
   ]);
 
   // Process Rollups
@@ -529,6 +548,7 @@ export async function getDashboardData(filters: DashboardFilters = {}): Promise<
     baselineCoverage,
     resultRows,
     triageByComparison,
+    facets,
   };
 }
 

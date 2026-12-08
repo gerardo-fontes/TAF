@@ -269,6 +269,34 @@ describe('Automated Accessibility Audits (axe-core WCAG 2.1 AA)', () => {
     const container = await renderA11y(
       <DashboardFilterBar
         filters={{ days: 2 }}
+        facets={{
+          suites: [
+            { name: 'hammerdb-tpcc', count: 12 },
+            { name: 'sysbench', count: 8 },
+          ],
+          dbMakers: ['MariaDB'],
+          dbVersions: ['11.4.3', '11.8.1'],
+          totalRuns: 20,
+          tags: ['LTS_BASELINE'],
+          testTypes: ['adhoc', 'release'],
+          systems: [
+            {
+              id: '1',
+              hostName: 'benchmark-epyc01',
+              cpuModel: 'AMD EPYC 9654',
+              architecture: 'x86_64',
+              totalRamGb: 256,
+              runCount: 10,
+            },
+          ],
+          workloadHashes: [
+            {
+              workloadHash: 'hash_abc123456789',
+              suiteName: 'hammerdb-tpcc',
+              runCount: 10,
+            },
+          ],
+        }}
         onChangeFilters={vi.fn()}
         onClearFilters={vi.fn()}
       />

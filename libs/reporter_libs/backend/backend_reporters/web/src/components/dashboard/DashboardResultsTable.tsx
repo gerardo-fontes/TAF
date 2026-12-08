@@ -3,7 +3,7 @@
  * # web::src::components::dashboard::DashboardResultsTable.tsx
  * #
  * # Created: November 2026
- * # Last Modified: November 2026
+ * # Last Modified: December 2026
  * #
  * # This file is part of the Test Automation Framework (TAF).
  * # Copyright (c) 2025-2026 MariaDB Foundation, Jonathan "jeb" Miller and Gerardo Fontes
@@ -127,6 +127,23 @@ function idGreater(a: string, b: string): boolean {
   return a.length !== b.length ? a.length > b.length : a > b;
 }
 
+/** '11.8.0' -> '11.8'; keeps unexpected formats intact. */
+function majorMinorVersion(version?: string | null): string {
+  if (!version) return '';
+  const [major, minor] = version.split('.');
+  return minor ? `${major}.${minor}` : version;
+}
+
+/**
+ * Truncates `text` to roughly the rendered width of `reference`. Both lines
+ * use a mono font, so matching character counts keeps the tag chip within the
+ * width of the "Candidate #N · vX.Y" line instead of spanning the whole cell.
+ */
+function truncateToReference(text: string, reference: string): string {
+  if (text.length <= reference.length) return text;
+  return `${text.slice(0, Math.max(1, reference.length - 1))}…`;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Row model                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -135,6 +152,8 @@ interface MatrixRow {
   key: string;
   title: string;
   subtitle: string;
+  version: string;
+  tag?: string;
   tooltip: string;
   latestTs: string;
   cells: Map<string, DashboardResultRow[]>;
@@ -217,7 +236,9 @@ export function DashboardResultsTable({
           key,
           title: item.candidateTestName,
           subtitle: `Candidate #${item.candidateRunId}`,
-          tooltip: `${item.candidateTestName}\n${item.suiteName} on ${item.hostName}\n${item.dbMaker} ${item.dbVersion}`,
+          version: majorMinorVersion(item.dbVersion),
+          tag: item.testCaseTag?.trim() || undefined,
+          tooltip: `${item.candidateTestName}\n${item.suiteName} on ${item.hostName}\n${item.dbMaker} ${item.dbVersion}${item.testCaseTag ? `\nTag: ${item.testCaseTag}` : ''}`,
           latestTs: item.createdAt,
           cells: new Map(),
         };
@@ -275,7 +296,7 @@ export function DashboardResultsTable({
               <tr>
                 <th
                   scope="col"
-                  className="sticky top-0 left-0 z-30 min-w-[240px] w-[240px] border-b border-r border-slate-800 bg-slate-950 px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400"
+                  className="sticky top-0 left-0 z-30 whitespace-nowrap border-b border-r border-slate-800 bg-slate-950 px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400"
                 >
                   Candidate Run / Test
                 </th>
@@ -298,13 +319,29 @@ export function DashboardResultsTable({
                   <th
                     scope="row"
                     title={row.tooltip}
-                    className="sticky left-0 z-10 min-w-[240px] w-[240px] max-w-[240px] border-b border-r border-slate-800 bg-slate-950 px-4 py-2 text-left font-normal"
+                    className="sticky left-0 z-10 border-b border-r border-slate-800 bg-slate-950 px-4 py-2 text-left font-normal"
                   >
-                    <div className="flex flex-col">
+                    <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate font-mono text-xs font-semibold text-white">
                         {row.title}
                       </span>
-                      <span className="font-mono text-[10px] text-slate-500">{row.subtitle}</span>
+                      <span className="truncate font-mono text-[10px] text-slate-500">
+                        {row.subtitle}
+                        {row.version && (
+                          <span className="text-slate-400"> · v{row.version}</span>
+                        )}
+                      </span>
+                      {row.tag && (
+                        <span
+                          title={row.tag}
+                          className="mt-0.5 block max-w-full self-start truncate rounded border border-slate-700/70 bg-slate-800/60 px-1.5 py-px font-mono text-[9px] leading-4 text-slate-400"
+                        >
+                          {truncateToReference(
+                            row.tag,
+                            row.version ? `${row.subtitle} · v${row.version}` : row.subtitle
+                          )}
+                        </span>
+                      )}
                     </div>
                   </th>
 
@@ -319,7 +356,14 @@ export function DashboardResultsTable({
                       );
                     }
                     return (
-                      <td key={key} className="border-b border-r border-slate-800/40 p-0 align-top">
+                      <td
+                        key={key}
+                        className={`relative border-b border-r border-slate-800/40 p-0 ${
+                          items.length === 1
+                            ? `${STATUS_CELL[items[0].status] ?? FALLBACK_CELL} align-middle`
+                            : 'align-top'
+                        }`}
+                      >
                         {items.map((item) => {
                           const entry = triage[item.comparisonId];
                           return (
@@ -379,8 +423,8 @@ function ResultCell({ item, entry, href, onOpenTriage, stacked }: ResultCellProp
 
   return (
     <div
-      className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-2 ${tint} ${stacked ? 'border-t border-slate-950/60 first:border-t-0' : ''
-        }`}
+      className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-2 ${stacked ? `relative ${tint}` : ''
+        } ${stacked ? 'border-t border-slate-950/60 first:border-t-0' : ''}`}
     >
       {/* Background hit area: opens the triage popup */}
       <button

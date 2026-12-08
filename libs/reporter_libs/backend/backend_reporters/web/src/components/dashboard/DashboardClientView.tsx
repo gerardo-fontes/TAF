@@ -242,6 +242,7 @@ export function DashboardClientView({ initialData, initialFilters }: DashboardCl
       {/* Composable Multi-Dimensional AND Filter Bar (Milestone 5.2) */}
       <DashboardFilterBar
         filters={filters}
+        facets={data.facets}
         onChangeFilters={handleChangeFilters}
         onClearFilters={handleClearFilters}
       />

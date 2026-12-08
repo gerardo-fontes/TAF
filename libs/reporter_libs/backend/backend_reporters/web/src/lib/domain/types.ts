@@ -321,6 +321,11 @@ export interface DashboardData {
   resultRows?: DashboardResultRow[];
   /** Latest engineer triage entries keyed by comparison id. */
   triageByComparison?: Record<string, TriageEntry>;
+  /**
+   * Dropdown options for the filter bar, scoped to the active Time Window so
+   * only values present in the available runs can be selected.
+   */
+  facets: RunFacets;
 }
 
 export interface SystemFacet {

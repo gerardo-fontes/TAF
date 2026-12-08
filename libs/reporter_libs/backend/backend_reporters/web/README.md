@@ -573,22 +573,22 @@ Six cards (`REGRESSED ▼▼▼`, `WARNING ▼▼`, `PAR- ▼`, `PAR ■`, `PAR+
 
 ### 8.5 Filter bar
 
-**"Multi-Dimensional AND Filters"** `Composable`; **✕ Clear All Filters**; six fields; **AND** semantics; changes fetch immediately; window preserved. Non-severity filters apply to **all** telemetry; **Status/Severity applies only to the Results Matrix + Regression Feed** (not roll-ups/timeline/health/inventory/coverage).
+**"Multi-Dimensional AND Filters"** `Composable`; **✕ Clear All Filters**; six dropdowns whose options are the test-run facets **scoped to the active Time Window** (refreshed with the dashboard payload via `/api/dashboard` → `listFacets({ days })`); **AND** semantics; changes fetch immediately; window preserved. Non-severity filters apply to **all** telemetry; **Status/Severity applies only to the Results Matrix + Regression Feed** (not roll-ups/timeline/health/inventory/coverage).
 
-| Field                 | Type   | Notes                                                               |
-| --------------------- | ------ | ------------------------------------------------------------------- |
-| **Status / Severity** | select | All Statuses; `regressed`, `warning`, `gain`, `par`, `par-`, `par+` |
-| **Test Suite**        | text   | e.g. `hammerdb-tpcc`                                                |
-| **Host Machine**      | text   | e.g. `benchmark-node-01`                                            |
-| **Database Version**  | text   | e.g. `11.8.0`                                                       |
-| **Workload Hash**     | text   | exact hash                                                          |
-| **Case Tag / Jira**   | text   | e.g. `MDEV-39497`                                                   |
+| Field                 | Type   | Notes                                                                    |
+| --------------------- | ------ | ------------------------------------------------------------------------ |
+| **Status / Severity** | select | All Statuses; `regressed`, `warning`, `gain`, `par`, `par-`, `par+`      |
+| **Test Suite**        | select | All Suites; available suite names with run counts                         |
+| **Host Machine**      | select | All Hosts; distinct host names from the available runs                   |
+| **Database Version**  | select | All Versions; available versions, semver-sorted descending                |
+| **Workload Hash**     | select | All Workloads; available hashes (truncated, labelled with suite)          |
+| **Case Tag / Jira**   | select | All Tags; available case tags                                            |
 
 ### 8.6 Results Matrix
 
 **"Results Matrix"**; *"Click a percentage to open Compare. Click the cell background to add a comment or set a workflow action."*; `Showing N comparisons across M candidate runs`. **Empty:** "No results match the active filters…". Rows come from stored `test_run_comparison`.
 
-- **Rows = candidate runs** (one per `candidateRunId`, newest first; `Candidate #N`; test name + suite + host + db tooltip); **columns = every day `MM/dd`** in window + days with data; today highlighted; **sticky row header + sticky day header**; opens scrolled right; horizontal+vertical scroll; stacked cells if multiple comparisons in a cell.
+- **Rows = candidate runs** (one per `candidateRunId`, newest first; `Candidate #N · vMAJOR.MINOR`; test name + suite + host + db tooltip); **tag chip** (test case tag, truncated to the width of the run-info line, full value in the tooltip) when the run has one; **columns = every day `MM/dd`** in window + days with data; today highlighted; **sticky row header + sticky day header**; opens scrolled right; horizontal+vertical scroll; stacked cells if multiple comparisons in a cell.
 - **Cell:** colored by status; glyph + **`+X.XX%`/`−X.XX%`**; **click % → Compare** (`baseline=…&candidate=…&from=<dashboard-url>`); **click background → triage popup**; tooltip `status at N threads [+ triage]`; optional **workflow status** label; `aria-label`.
 - Counts comparisons in window/filtered set.
 
@@ -738,7 +738,7 @@ Base URL = app origin. All `/api/*` are `force-dynamic`. JSON. Content type `app
 | `/api/runs/[id]/series`  | `id`, `metric` (**required**), `type?`                                                                          | `SeriesPoint[]` `{threads,avgValue,minValue,maxValue,stdDev,iterationsCount,unit}` per thread. `400 MISSING_METRIC_PARAM`.                                                                                                                                                                |
 | `/api/runs/[id]/results` | `id`, `raw`, `metric`, `threads`, `limit(1..1000,def100)`, `offset(0,def0)`                                     | `{matrix, raw}`; `matrix` = `MetricSummaryRow[]`; `raw` only if `raw=true/1`.                                                                                                                                                                                                             |
 | `/api/compare`           | `baseline`, `candidate` (**required**, numeric), `force`, `pctWarning`, `pctFail`, `pctGain`                    | `ComparisonResult`. **Incompatible → `200` with `compatible:false`.** `400 MISSING_COMPARE_PARAMS`/`INVALID_COMPARE_PARAMS`, `500 COMPARISON_FAILED`.                                                                                                                                     |
-| `/api/dashboard`         | `days(def2;all/0→0)`, `suite`, `host`, `dbVersion`, `workloadHash`, `tag`, `severity`, `cursor`, `limit(def50)` | `DashboardData`: `rollups`, `resultRows`, `triageByComparison`, `feed`, `feedCursor`, `hasMoreFeed`, `dailyTimeline`, `suiteHealth`, `systemInventory`, `baselineCoverage`, `multiHostWarning`, `distinctHostsCount`, `timeWindowDays`, … `meta.requestId`. `500 DASHBOARD_QUERY_FAILED`. |
+| `/api/dashboard`         | `days(def2;all/0→0)`, `suite`, `host`, `dbVersion`, `workloadHash`, `tag`, `severity`, `cursor`, `limit(def50)` | `DashboardData`: `rollups`, `resultRows`, `triageByComparison`, `feed`, `feedCursor`, `hasMoreFeed`, `dailyTimeline`, `suiteHealth`, `systemInventory`, `baselineCoverage`, `multiHostWarning`, `distinctHostsCount`, `timeWindowDays`, `facets` (dropdown options scoped to `days`), … `meta.requestId`. `500 DASHBOARD_QUERY_FAILED`. |
 
 `ComparisonResult`: `{baselineId,candidateId,compatible,incompatibleReason?,status,thresholds{pctWarning,pctFail,pctGain,pctDurationDrift},threadOfMaxChange,maxChangePct,maxChangeValue,baselineValueAtMax,candidateValueAtMax,rows[…],storedComparison}`; `ComparisonDeltaRow`: `{threads,metricName,metricUnit?,baselineValue,candidateValue,rawDiff,changePct,isMaxDelta,baselineMin/Max/StdDev?,candidateMin/Max/StdDev?,iterationsCount?}`.
 `RunSummary`: `id,testName,systemId,hostName,cpuModel,suiteName,suiteVersion?,dbMaker,dbEngine,dbVersion,testCaseTag?,workloadHash?,isBaseline,baselineNotes?,testTimestamp,testDuration?,threadList?,threads,resultCount,comparisonCount,iterationCount?`. `RunDetail` adds `tafHarnessName/Version,clientProgram,clientVersion,dbUser,dbPort,databaseUnderTest,configId,config{id,configName,configHash,parameters[{parameterName,parameterValue}]},system{…},pctWarning,pctFail,pctGain,pctDurationDrift,testType?,comments?,testRunProperties?,testRunPropertiesContents?,autogenTags?,metadata?`.

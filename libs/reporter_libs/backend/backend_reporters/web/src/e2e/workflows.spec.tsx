@@ -337,35 +337,74 @@ describe('Primary TAF Web Workflows (E2E Integration)', () => {
       render(
         <DashboardFilterBar
           filters={{ days: 7 }}
+          facets={{
+            suites: [{ name: 'hammerdb-tpcc', count: 12 }],
+            dbMakers: ['MariaDB'],
+            dbVersions: ['11.8.1', '11.4.3'],
+            totalRuns: 20,
+            tags: ['MDEV-39497'],
+            testTypes: ['release'],
+            systems: [
+              {
+                id: '1',
+                hostName: 'benchmark-epyc01',
+                cpuModel: 'AMD EPYC 9654',
+                architecture: 'x86_64',
+                totalRamGb: 256,
+                runCount: 10,
+              },
+            ],
+            workloadHashes: [
+              {
+                workloadHash: 'hash_abc123456789',
+                suiteName: 'hammerdb-tpcc',
+                runCount: 10,
+              },
+            ],
+          }}
           onChangeFilters={onChangeFiltersMock}
           onClearFilters={onClearFiltersMock}
         />
       );
 
       // Select Severity
-      const severitySelect = screen.getByRole('combobox');
+      const severitySelect = screen.getByLabelText('Filter by Status / Severity');
       await fireEvent.change(severitySelect, { target: { value: 'regressed' } });
       expect(onChangeFiltersMock).toHaveBeenCalledWith(
         expect.objectContaining({ severity: 'regressed' })
       );
 
-      // Enter Suite filter
-      const suiteInput = screen.getByPlaceholderText(/hammerdb-tpcc/i);
-      await fireEvent.change(suiteInput, { target: { value: 'hammerdb-tpcc' } });
+      // Select Suite filter
+      const suiteSelect = screen.getByLabelText('Filter by Test Suite');
+      await fireEvent.change(suiteSelect, { target: { value: 'hammerdb-tpcc' } });
       expect(onChangeFiltersMock).toHaveBeenCalledWith(
         expect.objectContaining({ suite: 'hammerdb-tpcc' })
       );
 
-      // Enter Host filter
-      const hostInput = screen.getByPlaceholderText(/benchmark-node-01/i);
-      await fireEvent.change(hostInput, { target: { value: 'benchmark-epyc01' } });
+      // Select Host filter
+      const hostSelect = screen.getByLabelText('Filter by Host Machine');
+      await fireEvent.change(hostSelect, { target: { value: 'benchmark-epyc01' } });
       expect(onChangeFiltersMock).toHaveBeenCalledWith(
         expect.objectContaining({ host: 'benchmark-epyc01' })
       );
 
-      // Enter Tag filter
-      const tagInput = screen.getByPlaceholderText(/MDEV-39497/i);
-      await fireEvent.change(tagInput, { target: { value: 'MDEV-39497' } });
+      // Select DB Version filter
+      const versionSelect = screen.getByLabelText('Filter by Database Version');
+      await fireEvent.change(versionSelect, { target: { value: '11.8.1' } });
+      expect(onChangeFiltersMock).toHaveBeenCalledWith(
+        expect.objectContaining({ dbVersion: '11.8.1' })
+      );
+
+      // Select Workload Hash filter
+      const hashSelect = screen.getByLabelText('Filter by Workload Hash');
+      await fireEvent.change(hashSelect, { target: { value: 'hash_abc123456789' } });
+      expect(onChangeFiltersMock).toHaveBeenCalledWith(
+        expect.objectContaining({ workloadHash: 'hash_abc123456789' })
+      );
+
+      // Select Tag filter
+      const tagSelect = screen.getByLabelText('Filter by Case Tag or Jira');
+      await fireEvent.change(tagSelect, { target: { value: 'MDEV-39497' } });
       expect(onChangeFiltersMock).toHaveBeenCalledWith(
         expect.objectContaining({ tag: 'MDEV-39497' })
       );

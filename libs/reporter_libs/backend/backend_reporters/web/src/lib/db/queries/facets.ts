@@ -18,6 +18,8 @@
  * # PURPOSE:
  * # Read-only queries retrieving distinct facet values (suites, database versions,
  * # systems, workload hashes, tags) with numeric semver sorting for UI filters.
+ * # Facets can be scoped to a time window so dashboard dropdowns only offer
+ * # values that exist within the selected Time Window.
  * #
  * # ARCHITECTURAL ROLE:
  * # Query layer feeding GET /api/facets and the Run Browser FilterBar component.
@@ -28,7 +30,21 @@ import { query } from '../pool';
 import { sortVersionsDesc } from '../../domain/semver';
 import type { RunFacets, SystemFacet, WorkloadHashFacet } from '../../domain/types';
 
-export async function listFacets(): Promise<RunFacets> {
+export interface FacetQueryOptions {
+  /**
+   * Restrict facet values to runs within the last N days, matching the
+   * dashboard Time Window. `0`/`undefined` means all history.
+   */
+  days?: number;
+}
+
+export async function listFacets(options: FacetQueryOptions = {}): Promise<RunFacets> {
+  const days = options.days ?? 0;
+  const hasWindow = days > 0;
+  const params = hasWindow ? [days] : [];
+  const timeWhere = hasWindow ? 'WHERE r.test_timestamp >= NOW() - INTERVAL ? DAY' : '';
+  const timeAnd = hasWindow ? 'AND r.test_timestamp >= NOW() - INTERVAL ? DAY' : '';
+
   const [
     suiteRows,
     makerRows,
@@ -40,21 +56,27 @@ export async function listFacets(): Promise<RunFacets> {
     totalCountRows,
   ] = await Promise.all([
     query<Array<{ name: string; count: number }>>(
-      `SELECT suite_name AS name, COUNT(*) AS count
-       FROM test_run
-       GROUP BY suite_name
-       ORDER BY count DESC, suite_name ASC`
+      `SELECT r.suite_name AS name, COUNT(*) AS count
+       FROM test_run r
+       ${timeWhere}
+       GROUP BY r.suite_name
+       ORDER BY count DESC, r.suite_name ASC`,
+      params
     ),
     query<Array<{ db_maker: string }>>(
-      `SELECT DISTINCT db_maker
-       FROM test_run
-       WHERE db_maker IS NOT NULL AND db_maker != ''
-       ORDER BY db_maker ASC`
+      `SELECT DISTINCT r.db_maker
+       FROM test_run r
+       WHERE r.db_maker IS NOT NULL AND r.db_maker != ''
+       ${timeAnd}
+       ORDER BY r.db_maker ASC`,
+      params
     ),
     query<Array<{ db_version: string }>>(
-      `SELECT DISTINCT db_version
-       FROM test_run
-       WHERE db_version IS NOT NULL AND db_version != ''`
+      `SELECT DISTINCT r.db_version
+       FROM test_run r
+       WHERE r.db_version IS NOT NULL AND r.db_version != ''
+       ${timeAnd}`,
+      params
     ),
     query<any[]>(
       `SELECT
@@ -66,33 +88,42 @@ export async function listFacets(): Promise<RunFacets> {
          COUNT(r.id) AS runCount
        FROM system_under_test s
        LEFT JOIN test_run r ON r.system_id = s.id
+       ${timeWhere}
        GROUP BY s.id, s.host_name, s.cpu_model, s.os_arch, s.ram_gb
-       ORDER BY runCount DESC, s.host_name ASC`
+       ORDER BY runCount DESC, s.host_name ASC`,
+      params
     ),
     query<any[]>(
       `SELECT
-         workload_hash AS workloadHash,
-         suite_name AS suiteName,
+         r.workload_hash AS workloadHash,
+         r.suite_name AS suiteName,
          COUNT(*) AS runCount
-       FROM test_run
-       WHERE workload_hash IS NOT NULL AND workload_hash != ''
-       GROUP BY workload_hash, suite_name
-       ORDER BY runCount DESC`
+       FROM test_run r
+       WHERE r.workload_hash IS NOT NULL AND r.workload_hash != ''
+       ${timeAnd}
+       GROUP BY r.workload_hash, r.suite_name
+       ORDER BY runCount DESC`,
+      params
     ),
     query<Array<{ tag: string }>>(
-      `SELECT DISTINCT test_case_tag AS tag
-       FROM test_run
-       WHERE test_case_tag IS NOT NULL AND test_case_tag != ''
-       ORDER BY tag ASC`
+      `SELECT DISTINCT r.test_case_tag AS tag
+       FROM test_run r
+       WHERE r.test_case_tag IS NOT NULL AND r.test_case_tag != ''
+       ${timeAnd}
+       ORDER BY tag ASC`,
+      params
     ),
     query<Array<{ testType: string }>>(
-      `SELECT DISTINCT test_type AS testType
-       FROM test_run
-       WHERE test_type IS NOT NULL AND test_type != ''
-       ORDER BY testType ASC`
+      `SELECT DISTINCT r.test_type AS testType
+       FROM test_run r
+       WHERE r.test_type IS NOT NULL AND r.test_type != ''
+       ${timeAnd}
+       ORDER BY testType ASC`,
+      params
     ),
     query<Array<{ total: number }>>(
-      `SELECT COUNT(*) AS total FROM test_run`
+      `SELECT COUNT(*) AS total FROM test_run r ${timeWhere}`,
+      params
     ),
   ]);
 
