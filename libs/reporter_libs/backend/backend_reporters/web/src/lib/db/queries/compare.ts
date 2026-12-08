@@ -103,7 +103,8 @@ export async function getCandidateBaselines(candidateId: string): Promise<RunSum
  *  2. Workload compatibility enforced via workload_hash.
  *  3. Iterations averaged server-side.
  *  4. Only primary or NULL metric types compared.
- *  5. Max change row selected by largest absolute RAW delta (ORDER BY ABS(raw_diff) DESC).
+ *  5. Max change row selected by largest absolute PERCENTAGE delta
+ *     (ORDER BY ABS(change_pct) DESC, threads ASC, metric_name ASC).
  */
 export interface ComputeComparisonOptions {
   force?: boolean;

@@ -402,7 +402,7 @@ CREATE TABLE results (
 #     Stores the summary result of comparing a candidate test run against a
 #     baseline run. Each row represents a single comparison event and captures:
 #         - overall status (7-state classification)
-#         - the thread count with the largest absolute delta
+#         - the thread count with the largest absolute percentage delta
 #         - the percentage change at that thread
 #         - the raw numeric change at that thread
 #         - the baseline and candidate values that produced the max delta
@@ -419,9 +419,9 @@ CREATE TABLE results (
 #     - baseline_run_id:          FK to baseline test_run
 #     - candidate_run_id:         FK to candidate test_run
 #     - status:                   7-state classification (see above)
-#     - thread_of_max_change:     thread with largest absolute raw delta
+#     - thread_of_max_change:     thread with largest absolute percentage delta
 #     - max_change_pct:           percentage delta at that thread
-#     - max_change_value:         raw diff (candidate - baseline)
+#     - max_change_value:         raw diff (candidate - baseline) at that thread
 #     - baseline_value_at_max:    baseline value at max-delta thread
 #     - candidate_value_at_max:   candidate value at max-delta thread
 #     - comparison_hash:          stable SHA-256 hash of (baseline,candidate)
@@ -1541,7 +1541,7 @@ proc_end: BEGIN
         v_base_at_max,
         v_cand_at_max
     FROM tmp_compare
-    ORDER BY ABS(change_pct) DESC
+    ORDER BY ABS(change_pct) DESC, threads ASC, metric_name ASC
     LIMIT 1;
 
     -- Classification using dynamic thresholds

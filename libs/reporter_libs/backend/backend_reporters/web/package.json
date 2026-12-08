@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "db:reset": "node scripts/seed-dev-db.mjs",
     "db:seed-history": "node scripts/seed-historical-data.mjs",
+    "db:recompute-comparisons": "tsx scripts/recompute-comparisons.ts",
     "db:explain": "node scripts/explain-queries.mjs"
   },
   "keywords": [],

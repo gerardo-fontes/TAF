@@ -56,9 +56,13 @@ describe('computeComparison Parity with TAF do_compare()', () => {
     expect(storedComparisons.length).toBeGreaterThanOrEqual(3);
 
     for (const stored of storedComparisons) {
+      // do_compare() does not enforce the workload_hash guard, and some seeded
+      // runs have no hash. Force keeps this a pure math-parity check; the
+      // incompatibility guard itself is covered by the next test.
       const computed = await computeComparison(
         String(stored.baseline_run_id),
-        String(stored.candidate_run_id)
+        String(stored.candidate_run_id),
+        { force: true }
       );
 
       // 1. Status classification parity (GAIN / REGRESSED / WARNING)
@@ -72,9 +76,6 @@ describe('computeComparison Parity with TAF do_compare()', () => {
 
       // 4. Raw change value parity
       expect(computed.maxChangeValue).toBeCloseTo(Number(stored.max_change_value), 1);
-
-      // 5. Must be flagged as compatible
-      expect(computed.compatible).toBe(true);
     }
   });
 
