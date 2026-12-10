@@ -487,14 +487,16 @@ The REST API additionally accepts `pctWarning`, `pctFail`, `pctGain` threshold o
 
 ### 7.2 Sections, top to bottom
 
-1. **Side-by-side run header pair** (`RunHeaderPair`) + top action bar — [§7.3](#73-run-header-pair).
-2. **Workload Incompatibility Guard** (`CompatibilityGuard`) — only if `compatible=false` — [§7.4](#74-workload-incompatibility-guard).
-3. **Comparison content** (only if `compatible` **or** `force=true`):
+1. **Quick pair entry** (`ComparePairForm`) — paste a baseline and candidate `test_run` ID; submits to `/compare?baseline=…&candidate=…` (also rendered as the hero form in the missing-params empty state).
+2. **Side-by-side run header pair** (`RunHeaderPair`) + top action bar — [§7.3](#73-run-header-pair).
+3. **Workload Incompatibility Guard** (`CompatibilityGuard`) — only if `compatible=false`; includes a compact differing-tag preview that links to the full diagnostics — [§7.4](#74-workload-incompatibility-guard).
+4. **Compare Diagnostics** (`CompareDiagnostics`) — always rendered for a valid pair; failed-compare RCA — [§7.8](#78-compare-diagnostics-failed-compare-rca).
+5. **Comparison content** (only if `compatible` **or** `force=true`):
    a. **Status badge** (`StatusBadge`) — [§7.5](#status-badge-statusbadge).
    b. **Thread-Scaling Performance Curves** (`ThreadScalingChart`) — [§7.5](#thread-scaling-performance-curves-threadscalingchart). *(Note ordering in current build: status → chart → matrix.)*
    c. **Comparison Delta Matrix** (`DeltaTable`) — [§7.6](#76-comparison-delta-matrix).
-   d. **Database Configuration Diff** (`ConfigDiff`) — if either run has parameters — [§7.7](#77-database-configuration-diff).
-4. Empty/error states above.
+6. **Database Configuration Diff** (`ConfigDiff`) — if either run has parameters, now also shown for incompatible pairs — [§7.7](#77-database-configuration-diff).
+7. Empty/error states above.
 
 ### 7.3 Run header pair
 
@@ -539,6 +541,18 @@ Shared by Run Detail (single-run) and Compare (two-run). Title + **"log₂ threa
 ### 7.7 Database Configuration Diff
 
 **"Database Configuration Diff"**; `N changed, M added, K removed`; search; filter pills **All / Changed / Added / Removed / Unchanged**; table `Parameter | baseline | candidate | Status`; `—` when absent; row tinting; sorted A→Z; labels `Run #X`/`Run #Y` on Compare, `Baseline Run #N`/`Run #M` on Run Detail. `status`: `unchanged`, `changed`, `added` (baseline lacks it), `removed` (candidate lacks it).
+
+### 7.8 Compare Diagnostics (failed-compare RCA)
+
+**"Compare Diagnostics"** panel (`CompareDiagnostics`, fed by `getComparisonDiagnostics()`), rendered for every valid pair. It is read-only and explains why TAF's `check_for_baseline()` / `do_compare()` may not have produced a comparison.
+
+- **Verdict banner** (`blocking` / `warning` / `info`) + **Copy as Markdown** export for Jira/triage notes.
+- **Findings** with stable codes: missing run, same run, missing `workload_hash`, missing/invalid `autogen_tags`, workload hash mismatch, PM-file difference, candidate not newer than baseline, no baseline for candidate, pair not the baseline TAF would auto-select, baseline not marked `is_baseline`, no results, no result overlap, no primary-metric overlap, thread/iteration/metric-set mismatches, autogen `iteration_count` drift, same hardware/config content under different `system_id`/`config_id`, threshold differences, already-stored or reversed comparison, and an explicit indeterminate fallback pointing at the TAF run log.
+- **Workload identity diff** (`WorkloadTagDiff`): the UI equivalent of `compare_workload_hash_tags()` over `autogen_tags`, with differences-only toggle, filter, missing-key vs JSON-`null` distinction, and type-change badges. Additional hash-only inputs (notably `test_suite_pm_file`) are listed separately.
+- **Baseline selection:** candidate hash, the baseline TAF would auto-select (newest earlier matching hash), same-hash baselines marked earlier/newer/same-time, and the nearest earlier baselines with a hash-match badge.
+- **Result overlap:** baseline/candidate row counts, matched rows (all and primary-only), common threads/iterations/metric names, and sample unmatched result rows using the exact `do_compare()` pairing keys.
+- **Stored comparison:** existing `test_run_comparison` row (status, direction, max Δ) when present.
+- The TAF run log (`logs/run.log` on the runner, including the parser's `No baseline exists for this test.` message and Java stack traces) is **not** stored in `taf_backend`; the panel says so when no DB evidence explains the failure.
 
 ---
 

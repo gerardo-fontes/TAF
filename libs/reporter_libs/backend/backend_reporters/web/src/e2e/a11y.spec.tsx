@@ -42,6 +42,8 @@ import { FilterBar } from '@/components/runs/FilterBar';
 import { CompareActionBar } from '@/components/runs/CompareActionBar';
 import { useSelectionStore } from '@/stores/selection';
 import { CompatibilityGuard } from '@/components/compare/CompatibilityGuard';
+import { ComparePairForm } from '@/components/compare/ComparePairForm';
+import { CompareDiagnostics } from '@/components/compare/CompareDiagnostics';
 import { RunHeaderPair } from '@/components/compare/RunHeaderPair';
 import { StatusBadge } from '@/components/compare/StatusBadge';
 import { DeltaTable } from '@/components/compare/DeltaTable';
@@ -61,6 +63,7 @@ import type {
   DashboardResultRow,
   ComparisonDeltaRow,
 } from '@/lib/domain/types';
+import type { CompareDiagnosticsResult } from '@/lib/domain/compareDiagnostics';
 
 // Mock Next.js navigation hooks
 vi.mock('next/navigation', () => ({
@@ -199,6 +202,55 @@ describe('Automated Accessibility Audits (axe-core WCAG 2.1 AA)', () => {
         compatibleBaselines={[mockRun]}
       />
     );
+    const { severeViolations } = await auditA11y(container);
+    expect(severeViolations).toEqual([]);
+  });
+
+  it('verifies ComparePairForm has no critical/serious a11y violations', async () => {
+    const container = await renderA11y(<ComparePairForm />);
+    const { severeViolations } = await auditA11y(container);
+    expect(severeViolations).toEqual([]);
+  });
+
+  it('verifies CompareDiagnostics has no critical/serious a11y violations', async () => {
+    const diagnostics: CompareDiagnosticsResult = {
+      baselineId: '101',
+      candidateId: '102',
+      baseline: null,
+      candidate: null,
+      verdict: { severity: 'blocking', summary: 'Blocked: Workload hashes differ' },
+      findings: [
+        {
+          code: 'WORKLOAD_HASH_MISMATCH',
+          severity: 'blocking',
+          title: 'Workload hashes differ',
+          detail: 'Differing autogen_tags: scale, tables.',
+        },
+      ],
+      tagDiff: [
+        {
+          key: 'scale',
+          baselineValue: 1000,
+          candidateValue: 200,
+          baselineDisplay: '1000',
+          candidateDisplay: '200',
+          status: 'changed',
+          typeChanged: false,
+        },
+      ],
+      identityRows: [],
+      baselineSelection: {
+        candidateHash: 'hash_candidate',
+        tafSelectedBaselineId: null,
+        sameHashBaselines: [],
+        nearestBaselines: [],
+        candidateIsBaseline: false,
+      },
+      overlap: null,
+      storedComparison: null,
+    };
+
+    const container = await renderA11y(<CompareDiagnostics diagnostics={diagnostics} />);
     const { severeViolations } = await auditA11y(container);
     expect(severeViolations).toEqual([]);
   });

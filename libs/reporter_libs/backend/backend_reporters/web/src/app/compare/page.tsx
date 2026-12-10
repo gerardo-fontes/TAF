@@ -26,12 +26,15 @@ import React from 'react';
 import Link from 'next/link';
 import { getRunById } from '@/lib/db/queries/runs';
 import { computeComparison, getCandidateBaselines } from '@/lib/db/queries/compare';
+import { getComparisonDiagnostics } from '@/lib/db/queries/compareDiagnostics';
 import { getRunMetricMatrix } from '@/lib/db/queries/results';
 import type { ComparisonDeltaRow } from '@/lib/domain/types';
 import { RunHeaderPair } from '@/components/compare/RunHeaderPair';
 import { CompatibilityGuard } from '@/components/compare/CompatibilityGuard';
 import { ConfigDiff } from '@/components/compare/ConfigDiff';
+import { CompareDiagnostics } from '@/components/compare/CompareDiagnostics';
 import { CompareInteractiveSection } from '@/components/compare/CompareInteractiveSection';
+import { ComparePairForm } from '@/components/compare/ComparePairForm';
 import { isDashboardPath, isSafeReturnPath } from '@/lib/navigation/returnUrl';
 
 export const dynamic = 'force-dynamic';
@@ -61,12 +64,15 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
           </div>
           <h2 className="text-lg font-bold text-white">Select Two Runs to Compare</h2>
           <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-            Comparison analysis requires both a baseline run and a candidate run. Please return to the {fromDashboard ? 'Dashboard' : 'Run Browser'} and select two runs.
+            Comparison analysis requires both a baseline run and a candidate run. Return to the {fromDashboard ? 'Dashboard' : 'Run Browser'} to pick them, or paste the two IDs below.
           </p>
-          <div className="mt-6">
+          <div className="mt-5">
+            <ComparePairForm variant="hero" from={backHref} />
+          </div>
+          <div className="mt-5 border-t border-slate-800 pt-5">
             <Link
               href={returnHref}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-blue-500/25 hover:from-blue-500 hover:to-indigo-500 transition-all"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-slate-500 hover:bg-slate-700 transition-all"
             >
               {fromDashboard ? '← Back to Dashboard' : '← Open Run Browser'}
             </Link>
@@ -100,14 +106,12 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
     );
   }
 
-  // 3. Compute Comparison & Check Compatibility
-  const comparison = await computeComparison(baselineId, candidateId, { force: isForced });
-
-  // 3b. Build chart rows covering ALL recorded metrics (primary + additional + NULL)
-  //     so the Thread-Scaling chart exposes a Metric selector like the single-run view.
-  const [baselineMatrix, candidateMatrix] = await Promise.all([
+  // 3. Compute Comparison, Check Compatibility, and run the RCA diagnostics
+  const [comparison, baselineMatrix, candidateMatrix, diagnostics] = await Promise.all([
+    computeComparison(baselineId, candidateId, { force: isForced }),
     getRunMetricMatrix(baselineId),
     getRunMetricMatrix(candidateId),
+    getComparisonDiagnostics(baselineId, candidateId),
   ]);
 
   const baselineByMetric = new Map<string, Map<number, (typeof baselineMatrix)[number]>>();
@@ -172,6 +176,13 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
 
   return (
     <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Quick pair entry: paste two IDs from a failed compare */}
+      <ComparePairForm
+        initialBaselineId={baselineId}
+        initialCandidateId={candidateId}
+        from={backHref}
+      />
+
       {/* Side-by-Side Run Headers */}
       <RunHeaderPair baseline={baselineRun} candidate={candidateRun} backHref={backHref} />
 
@@ -184,39 +195,40 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
           candidateHash={candidateRun.workloadHash}
           isForced={isForced}
           compatibleBaselines={compatibleBaselines}
+          tagDiff={diagnostics.tagDiff}
         />
       )}
 
+      {/* Failed-compare root-cause analysis */}
+      <CompareDiagnostics diagnostics={diagnostics} />
+
       {/* Comparison Content (Active if compatible or forced) */}
       {(comparison.compatible || isForced) && (
-        <>
-          {/* Interactive Status, Thread-Scaling Chart, and Delta Matrix */}
-          <CompareInteractiveSection
-            status={comparison.status}
-            thresholds={comparison.thresholds}
-            baselineId={baselineId}
-            baselineName={baselineRun.testName}
-            candidateName={candidateRun.testName}
-            threadOfMaxChange={comparison.threadOfMaxChange}
-            maxChangePct={comparison.maxChangePct}
-            maxChangeValue={comparison.maxChangeValue}
-            maxMetricName={maxRow?.metricName}
-            maxMetricUnit={maxRow?.metricUnit}
-            chartRows={chartRows}
-            comparisonRows={comparison.rows}
-          />
-
-          {/* Database Configuration Diff */}
-          {baselineRun.config?.parameters?.length || candidateRun.config?.parameters?.length ? (
-            <ConfigDiff
-              baselineParams={baselineRun.config?.parameters ?? []}
-              candidateParams={candidateRun.config?.parameters ?? []}
-              baselineLabel={`Run #${baselineRun.id}`}
-              candidateLabel={`Run #${candidateRun.id}`}
-            />
-          ) : null}
-        </>
+        <CompareInteractiveSection
+          status={comparison.status}
+          thresholds={comparison.thresholds}
+          baselineId={baselineId}
+          baselineName={baselineRun.testName}
+          candidateName={candidateRun.testName}
+          threadOfMaxChange={comparison.threadOfMaxChange}
+          maxChangePct={comparison.maxChangePct}
+          maxChangeValue={comparison.maxChangeValue}
+          maxMetricName={maxRow?.metricName}
+          maxMetricUnit={maxRow?.metricUnit}
+          chartRows={chartRows}
+          comparisonRows={comparison.rows}
+        />
       )}
+
+      {/* Database Configuration Diff (also useful when the pair is incompatible) */}
+      {baselineRun.config?.parameters?.length || candidateRun.config?.parameters?.length ? (
+        <ConfigDiff
+          baselineParams={baselineRun.config?.parameters ?? []}
+          candidateParams={candidateRun.config?.parameters ?? []}
+          baselineLabel={`Run #${baselineRun.id}`}
+          candidateLabel={`Run #${candidateRun.id}`}
+        />
+      ) : null}
     </main>
   );
 }

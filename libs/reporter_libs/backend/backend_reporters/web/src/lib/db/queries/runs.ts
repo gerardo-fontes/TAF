@@ -57,6 +57,23 @@ export interface ListRunsResult {
 }
 
 /**
+ * Safely parses a JSON object column (autogen_tags). Invalid JSON is treated as
+ * absent so a single malformed run cannot break its detail page.
+ */
+function parseJsonObject(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Lists test runs using keyset pagination over (test_timestamp DESC, id DESC).
  * Performs server-side aggregation for result and comparison counts.
  */
@@ -342,6 +359,7 @@ export async function getRunById(id: string): Promise<RunDetail | null> {
     comments: r.comments,
     testRunProperties: r.test_run_properties,
     testRunPropertiesContents: r.test_run_properties_contents,
+    autogenTags: parseJsonObject(r.autogen_tags),
     system: {
       id: String(r.system_id),
       hostName: r.host_name,

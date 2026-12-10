@@ -29,6 +29,7 @@ import { useBaselineAlias, DEFAULT_BASELINE_ALIAS } from '@/contexts/BaselineAli
 import { useRouter, useSearchParams } from 'next/navigation';
 import { StarIcon } from '../ui/icons';
 import type { RunSummary } from '@/lib/domain/types';
+import type { TagDiffRow } from '@/lib/domain/compareDiagnostics';
 import { buildCompareHref, isSafeReturnPath } from '@/lib/navigation/returnUrl';
 
 interface CompatibilityGuardProps {
@@ -39,6 +40,7 @@ interface CompatibilityGuardProps {
   isForced: boolean;
   compatibleBaselines: RunSummary[];
   baselineAlias?: string;
+  tagDiff?: TagDiffRow[];
 }
 
 export function CompatibilityGuard({
@@ -49,6 +51,7 @@ export function CompatibilityGuard({
   isForced,
   compatibleBaselines,
   baselineAlias,
+  tagDiff = [],
 }: CompatibilityGuardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -94,6 +97,44 @@ export function CompatibilityGuard({
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Quick workload identity diff (full table in Compare Diagnostics) */}
+      <div className="border-t border-amber-500/20 pt-3">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300 block mb-2">
+          Workload identity tags
+        </span>
+        {(() => {
+          const differing = tagDiff.filter((r) => r.status !== 'equal');
+          if (differing.length === 0) {
+            return (
+              <p className="text-xs text-amber-200/80">
+                No <code className="font-mono">autogen_tags</code> differences were found. The hash also covers the test suite PM file and other
+                run columns; inspect them in the full diagnostics below.
+              </p>
+            );
+          }
+          return (
+            <>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {differing.slice(0, 6).map((row) => (
+                  <li key={row.key} className="rounded-lg border border-amber-500/20 bg-slate-950/50 px-2.5 py-1.5 text-[11px]">
+                    <span className="font-mono font-semibold text-amber-200">{row.key}</span>
+                    <span className="block font-mono text-[10px] text-slate-400 break-all">
+                      {row.baselineDisplay} → {row.candidateDisplay}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {differing.length > 6 && (
+                <p className="mt-1 text-[10px] text-amber-300/80">+{differing.length - 6} more differing tags</p>
+              )}
+            </>
+          );
+        })()}
+        <a href="#compare-diagnostics" className="mt-2 inline-block text-[11px] font-semibold text-amber-300 underline hover:text-amber-200">
+          Open full diagnostics ↓
+        </a>
       </div>
 
       {/* Suggested Compatible Baselines */}
