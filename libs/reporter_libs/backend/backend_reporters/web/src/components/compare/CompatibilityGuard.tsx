@@ -70,6 +70,16 @@ export function CompatibilityGuard({
     router.replace(`/compare?${params.toString()}`);
   };
 
+  const scrollToDiagnostics = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const target = document.getElementById('compare-diagnostics');
+    if (!target) return;
+
+    event.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.focus({ preventScroll: true });
+    window.history.replaceState(null, '', '#compare-diagnostics');
+  };
+
   return (
     <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-5 backdrop-blur shadow-xl space-y-4">
       <div className="flex items-start gap-3">
@@ -132,7 +142,11 @@ export function CompatibilityGuard({
             </>
           );
         })()}
-        <a href="#compare-diagnostics" className="mt-2 inline-block text-[11px] font-semibold text-amber-300 underline hover:text-amber-200">
+        <a
+          href="#compare-diagnostics"
+          onClick={scrollToDiagnostics}
+          className="mt-2 inline-block text-[11px] font-semibold text-amber-300 underline hover:text-amber-200"
+        >
           Open full diagnostics ↓
         </a>
       </div>

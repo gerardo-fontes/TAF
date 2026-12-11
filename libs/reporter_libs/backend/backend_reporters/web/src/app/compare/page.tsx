@@ -199,9 +199,6 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
         />
       )}
 
-      {/* Failed-compare root-cause analysis */}
-      <CompareDiagnostics diagnostics={diagnostics} />
-
       {/* Comparison Content (Active if compatible or forced) */}
       {(comparison.compatible || isForced) && (
         <CompareInteractiveSection
@@ -229,6 +226,9 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
           candidateLabel={`Run #${candidateRun.id}`}
         />
       ) : null}
+
+      {/* Failed-compare root-cause analysis */}
+      <CompareDiagnostics diagnostics={diagnostics} />
     </main>
   );
 }

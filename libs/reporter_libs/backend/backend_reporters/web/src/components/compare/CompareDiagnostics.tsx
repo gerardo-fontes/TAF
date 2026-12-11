@@ -92,7 +92,8 @@ export function CompareDiagnostics({ diagnostics }: CompareDiagnosticsProps) {
     <section
       id="compare-diagnostics"
       aria-labelledby="compare-diagnostics-heading"
-      className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 shadow-xl space-y-4 scroll-mt-6"
+      tabIndex={-1}
+      className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 shadow-xl space-y-4 scroll-mt-6 focus:outline-none"
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
