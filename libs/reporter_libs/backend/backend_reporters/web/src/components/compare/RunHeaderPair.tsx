@@ -17,7 +17,7 @@
  * #
  * # PURPOSE:
  * # Side-by-side run header cards comparing baseline and candidate run metadata,
- * # host hardware specs, verbatim baseline notes, and role swapping.
+ * # host hardware specs, verbatim baseline notes, run comments, and role swapping.
  * #############################################################################
  */
 
@@ -225,6 +225,17 @@ export function RunHeaderPair(props: RunHeaderPairProps) {
               </p>
             </div>
           ) : null}
+
+          {baseline.comments ? (
+            <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950 p-3">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-1">
+                Baseline Comments
+              </span>
+              <p className="text-xs text-slate-300 font-sans leading-relaxed">
+                {baseline.comments}
+              </p>
+            </div>
+          ) : null}
         </div>
 
         {/* Candidate Card (Slot 2) */}
@@ -283,6 +294,17 @@ export function RunHeaderPair(props: RunHeaderPairProps) {
               </span>
               <p className="text-xs text-slate-300 font-sans leading-relaxed">
                 {candidate.comments}
+              </p>
+            </div>
+          ) : null}
+
+          {candidate.baselineNotes ? (
+            <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-400 block mb-1">
+                Verbatim {alias} Notes
+              </span>
+              <p className="text-xs text-slate-200 italic font-sans leading-relaxed">
+                &ldquo;{candidate.baselineNotes}&rdquo;
               </p>
             </div>
           ) : null}

@@ -158,6 +158,26 @@ export function RunDetailHeader(props: RunDetailHeaderProps) {
             <span className="font-mono text-slate-200 text-[10px] break-all">{run.workloadHash || '—'}</span>
           </div>
         </div>
+
+        {run.comments ? (
+          <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950 p-3">
+            <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Comments
+            </span>
+            <p className="font-sans text-xs leading-relaxed text-slate-300">{run.comments}</p>
+          </div>
+        ) : null}
+
+        {run.baselineNotes ? (
+          <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+            <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+              Verbatim {alias} Notes
+            </span>
+            <p className="font-sans text-xs italic leading-relaxed text-slate-200">
+              &ldquo;{run.baselineNotes}&rdquo;
+            </p>
+          </div>
+        ) : null}
       </div>
     </div>
   );
